@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Radar Pro - 全局设定</title>
+    <style>
+        body {
+            background-color: #141419; color: #fff; font-family: -apple-system, sans-serif;
+            display: flex; justify-content: center; padding-top: 50px; margin: 0;
+        }
+        .container {
+            background: rgba(30, 30, 35, 0.8); border: 1px solid rgba(0, 255, 255, 0.3);
+            border-radius: 16px; width: 480px; padding: 32px;
+            box-shadow: 0 12px 32px rgba(0, 255, 255, 0.1); backdrop-filter: blur(12px);
+        }
+        h1 { margin-top: 0; font-size: 24px; color: #00FFFF; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 16px; }
+        .form-group { margin-bottom: 24px; }
+        label { display: block; margin-bottom: 8px; font-size: 14px; color: #ccc; }
+        select, input[type="text"] {
+            width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.3); border: 1px solid #444;
+            color: #fff; border-radius: 8px; outline: none; font-size: 14px; box-sizing: border-box;
+        }
+        select:focus, input:focus { border-color: #00FFFF; }
+        button {
+            width: 100%; padding: 12px; background: rgba(0, 255, 255, 0.1); border: 1px solid #00FFFF;
+            color: #00FFFF; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;
+            transition: all 0.2s;
+        }
+        button:hover { background: rgba(0, 255, 255, 0.3); box-shadow: 0 0 12px rgba(0, 255, 255, 0.4); color: #fff; }
+        .toast { display: none; text-align: center; margin-top: 16px; color: #FFD700; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🛰️ AI Radar 控制中心</h1>
+        
+        <div class="form-group">
+            <label for="radarLanguage">界面语言 (Interface Language)</label>
+            <select id="radarLanguage">
+                <option value="zh">简体中文 (Simplified Chinese)</option>
+                <option value="en">English</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="themeColor">雷达主题色 (Theme Color)</label>
+            <select id="themeColor">
+                <option value="#00FFFF">赛博青 (Cyan) - 推荐</option>
+                <option value="#B464FF">暗影紫 (Purple)</option>
+                <option value="#FF0055">霓虹粉 (Neon Pink)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="exportFormat">默认一键导出格式</label>
+            <select id="exportFormat">
+                <option value="markdown">Markdown 源码 (带代码块格式)</option>
+                <option value="plaintext">纯文本 (去除所有格式符)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="triggerKey">一键萃取快捷键 (Ctrl+Shift+?)</label>
+            <input type="text" id="triggerKey" maxlength="1" placeholder="输入单个英文字母，如 E">
+        </div>
+
+        <button id="saveBtn">保存设定 (Save Configuration)</button>
+        <div id="toast" class="toast">✅ 设定已保存，刷新聊天页面生效！</div>
+    </div>
+    <script src="options.js"></script>
+</body>
+</html>

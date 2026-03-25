@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "AI Radar Pro",
+  "version": "1.0.0",
+  "description": "跨平台 AI 知识萃取与全局导航中枢",
+  "author": "Zicheng",
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*",
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_end"
+    }
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_title": "打开 AI Radar 设置",
+    "default_icon": "icon128.png"
+  },
+  "icons": {
+    "128": "icon128.png"
+  },
+  "commands": {
+    "open-search": {
+      "suggested_key": { "default": "Ctrl+Shift+F", "mac": "Command+Shift+F" },
+      "description": "聚焦模糊检索框"
+    },
+    "open-hub": {
+      "suggested_key": { "default": "Ctrl+Shift+K", "mac": "Command+Shift+K" },
+      "description": "打开跨域知识库"
+    },
+    "export-stars": {
+      "suggested_key": { "default": "Ctrl+Shift+E", "mac": "Command+Shift+E" },
+      "description": "一键萃取复制"
+    }
+  }
+}
