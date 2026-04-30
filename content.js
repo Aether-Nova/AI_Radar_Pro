@@ -2,10 +2,24 @@
     'use strict';
 
     // ==========================================
-    // 1. 状态配置初始化
+    // 1. 全局状态与性能缓存
     // ==========================================
     let currentLang = localStorage.getItem('ai_radar_lang') || 'zh';
     let userConfig = { themeColor: '#00FFFF', exportFormat: 'markdown', triggerKey: 'E' };
+    
+    // 交互与动画状态
+    let isHovering = false; 
+    let currentWheelIndex = -1;
+    let isScanning = false;
+    let updateRAF = null;
+    let idleTimer = null;
+    const GHOST_DELAY = 2500; // 闲置 2.5 秒进入幽灵模式
+
+    // ⚡ 脏检查缓存变量 (性能优化的核心)
+    let lastMsgCount = 0;
+    let lastScrollHeight = 0;
+    let lastWindowWidth = window.innerWidth;
+    window.forceRadarUpdate = true; 
 
     const hostEl = document.createElement('div');
     hostEl.id = 'ai-radar-host';
@@ -39,13 +53,16 @@
     else if (currentHost.includes(siteConfigs.chatgpt.host)) config = siteConfigs.chatgpt;
     if (!config) return;
 
+    // ==========================================
+    // 2. 国际化文案与指南
+    // ==========================================
     const helpHtmlZh = `
         <div class="panel-title">✨ AI Radar 终极使用指南</div>
         <div class="panel-scroll-area">
-            <div class="panel-section"><div class="panel-subtitle">1. 👁️ 基础：雷达轨道导航</div><div class="panel-desc">页面最右侧的垂直轨迹，浓缩了当前整个长篇对话。<br>• <span style="color:var(--theme-color, #00FFFF);font-weight:bold;">青色光点</span>：代表你的提问。<br>• <span style="color:#B464FF;font-weight:bold;">紫色区域</span>：代表 AI 的长篇回答。<br>• <strong>悬停透视</strong>：鼠标移到光点上预览大纲。<br>• <strong>左键空降</strong>：点击瞬间滚动定位！</div></div>
+            <div class="panel-section"><div class="panel-subtitle">1. 👁️ 基础：雷达轨道导航</div><div class="panel-desc">页面最右侧的垂直轨迹，浓缩了当前整个长篇对话。<br>• <span style="color:var(--theme-color, #00FFFF);font-weight:bold;">青色光点</span>：代表你的提问。<br>• <span style="color:#B464FF;font-weight:bold;">紫色区域</span>：代表 AI 的长篇回答。<br>• <strong>悬停透视</strong>：鼠标移到光点上预览大纲。<br>• <strong>左键空降</strong>：点击瞬间滚动定位！<br>• <strong>滚轮微操</strong>：悬停时滚动滚轮，可精准逐个选中光点。</div></div>
             <div class="panel-section"><div class="panel-subtitle">2. ⭐ 核心：零感萃取知识</div><div class="panel-desc">遇到精妙的回答不用再辛苦复制！<br>• <strong>右键点击</strong> 光点，它会变为 <strong style="color:#FFD700">★ 金星</strong>。<br>• 瞬间将 <strong>问题+AI原文</strong> 抓取存入本地。</div></div>
             <div class="panel-section"><div class="panel-subtitle">3. 🌌 管理：跨平台星海枢纽</div><div class="panel-desc">点击 <strong>[🌌 知识库]</strong> 打开全局中枢：<br>• <strong>📋 复制 / 📥 下载</strong>：导出为 Markdown。<br>• <strong>💎 写入 Obsidian</strong>：瞬间唤醒电脑里的 Obsidian，按 <code>Ctrl+V</code> 完美入库！<br>• <strong>🚀 传送</strong>：穿梭回原始网页。</div></div>
-            <div class="panel-section"><div class="panel-subtitle">4. 🔍 高阶：检索与深度扫描</div><div class="panel-desc">• <strong>聚焦检索</strong>：输入关键词，精准狙击节点。<br>• <strong>↑ 深度扫描</strong>：如果找不到太久远的历史记录，点击此按钮会强制展开所有被折叠的对话！</div></div>
+            <div class="panel-section"><div class="panel-subtitle">4. 🔍 高阶：检索与深度扫描</div><div class="panel-desc">• <strong>聚焦检索</strong>：输入关键词，精准狙击节点。<br>• <strong>↑ 深度扫描</strong>：如果找不到太久远的历史记录，点击强制展开所有被折叠的对话！</div></div>
         </div>
         <button id="radar-lang-toggle" class="panel-action-btn" style="margin-top:12px; color:#aaa; border-color:#555;">🌐 Switch to English</button>
     `;
@@ -53,7 +70,7 @@
     const helpHtmlEn = `
         <div class="panel-title">✨ AI Radar User Guide</div>
         <div class="panel-scroll-area">
-            <div class="panel-section"><div class="panel-subtitle">1. 👁️ Navigation</div><div class="panel-desc">• <span style="color:var(--theme-color, #00FFFF);font-weight:bold;">Cyan Dots</span>: Your prompts.<br>• <span style="color:#B464FF;font-weight:bold;">Purple Zones</span>: AI's responses.<br>• <strong>Hover</strong> to preview. <strong>Left-Click</strong> to jump!</div></div>
+            <div class="panel-section"><div class="panel-subtitle">1. 👁️ Navigation</div><div class="panel-desc">• <span style="color:var(--theme-color, #00FFFF);font-weight:bold;">Cyan Dots</span>: Your prompts.<br>• <span style="color:#B464FF;font-weight:bold;">Purple Zones</span>: AI's responses.<br>• <strong>Hover</strong> to preview. <strong>Left-Click</strong> to jump!<br>• <strong>Jog Dial</strong>: Use mouse wheel while hovering to iterate precisely.</div></div>
             <div class="panel-section"><div class="panel-subtitle">2. ⭐ Instant Extraction</div><div class="panel-desc">• <strong>Right-Click</strong> any dot to turn it into a <strong style="color:#FFD700">★ Golden Star</strong> to save the full Q&A into database!</div></div>
             <div class="panel-section"><div class="panel-subtitle">3. 🌌 Global Hub</div><div class="panel-desc">Click <strong>[🌌 Hub]</strong> above:<br>• <strong>📋 Copy / 📥 Download</strong>: Export as Markdown.<br>• <strong>💎 Obsidian</strong>: Wakes up Obsidian, press <code>Ctrl+V</code>!<br>• <strong>🚀 Jump</strong>: Teleport back to original URL.</div></div>
             <div class="panel-section"><div class="panel-subtitle">4. 🔍 Pro Features</div><div class="panel-desc">• <strong>Fuzzy Search</strong>: Find specific dots.<br>• <strong>↑ Deep Scan</strong>: Auto-scroll to reveal hidden history!</div></div>
@@ -68,7 +85,7 @@
             hubTitle: '🌌 跨域知识库 (Global Hub)', hubSearch: '检索你在所有平台打过的星标...', hubEmpty: '📭 知识库空空如也。在网页右侧雷达上右键点击，将高光时刻化为金星吧！',
             copy: '📋 复制', download: '📥 下载', obsidian: '💎 Obsidian', jump: '🚀 传送',
             toastCopy: '✅ 锚点内容已复制', toastJump: '🚀 已精准空降至历史锚点', toastUnrender: '⚠️ 目标尚未渲染，请尝试点击【↑ 深度扫描】', toastTrack: '🚀 正在启动追踪...', toastLock: '🎯 目标锁定！空降成功！', toastFolded: '⚠️ 历史过于久远，已放弃扫描', 
-            toastDownload: '✅ 文件已开始下载', toastObsidian: '🚀 Obsidian 已唤醒！\n⚠️ 请点击【下方的空白正文区】后按 Ctrl+V 粘贴！', toastAutoScan: '⚠️ 目标潜藏较深，自动启动深度扫描...', toastAutoCache: '✨ 完美！缺失原文已自动捕捉存入知识库',
+            toastDownload: '✅ 文件已开始下载', toastObsidian: '🚀 Obsidian 已唤醒！\n⚠️ 请点击【下方的空白区】后按 Ctrl+V 粘贴！', toastAutoScan: '⚠️ 目标潜藏较深，自动启动深度扫描...', toastAutoCache: '✨ 完美！缺失原文已自动捕捉存入知识库',
             helpPanel: helpHtmlZh
         },
         en: {
@@ -84,7 +101,7 @@
     function t(key) { return i18n[currentLang][key] || key; }
 
     // ==========================================
-    // 3. 【终极双擎容灾架构】(Dual-Engine Storage)
+    // 3. 终极双擎容灾架构
     // ==========================================
     const STORAGE_KEY = 'ai_radar_global_hub'; let globalBookmarks = []; 
     
@@ -125,39 +142,75 @@
         if(shadow.getElementById('gemini-radar-hub') && shadow.getElementById('gemini-radar-hub').classList.contains('show')) renderHubList();
     }
 
-    const viewportObserver = new IntersectionObserver((entries) => {
-        let changed = false;
-        entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add('radar-is-reading'); changed = true; } else { if (entry.target.classList.contains('radar-is-reading')) { entry.target.classList.remove('radar-is-reading'); changed = true; } } });
-        if (changed) { clearTimeout(window.markerUpdateTimeout); window.markerUpdateTimeout = setTimeout(updateMarkers, 50); }
-    }, { root: null, rootMargin: '-30% 0px -40% 0px', threshold: 0 });
-
-    // 【新增】智能适配平台的侧边距控制
-    // 如果是 ChatGPT，右边距定在 120px，避开所有原生的遮挡；如果是 Gemini，雷打不动保持你最喜欢的 250px。
+    // ==========================================
+    // 4. 核心样式重构 (包含去滚动条、隐形桥梁、滚轮微操、幽灵模式)
+    // ==========================================
     const toolbarRightPosition = config.platformName === 'ChatGPT' ? '120px' : '250px';
-
     const style = document.createElement('style');
     style.textContent = `
         * { box-sizing: border-box; }
+        
+        /* 🛠️ 全局清理难看的蓝色滚动条 */
+        ::-webkit-scrollbar { width: 4px; height: 0px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(180, 100, 255, 0.3); border-radius: 2px; }
+
         #gemini-marker-track { position: fixed; top: 0; right: 12px; width: 24px; height: 100vh; pointer-events: auto; }
         #gemini-marker-track.is-syncing::before { content: '⚡ SYNCING...'; position: absolute; top: 12px; right: 28px; color: var(--theme-color, #00FFFF); font-size: 10px; font-weight: bold; letter-spacing: 1px; animation: pulse-text 1s infinite alternate; pointer-events: none; white-space: nowrap; font-family: monospace; }
         @keyframes pulse-text { from { opacity: 0.2; text-shadow: none; } to { opacity: 1; text-shadow: 0 0 8px rgba(0, 255, 255, 0.8); } }
 
+        /* 🛠️ 幽灵模式 (Ghost Mode) 样式 */
+        #gemini-marker-track.is-idle .gemini-marker-dot,
+        #gemini-marker-track.is-idle .gemini-ai-zone { transition: opacity 1s ease, box-shadow 1s ease; }
+        #gemini-marker-track.is-idle .gemini-marker-dot { opacity: 0.1 !important; box-shadow: none !important; }
+        #gemini-marker-track.is-idle .gemini-ai-zone { opacity: 0.15 !important; }
+        #gemini-marker-track.is-idle .gemini-marker-dot.is-bookmarked { opacity: 0.6 !important; box-shadow: 0 0 4px rgba(255, 215, 0, 0.3) !important; }
+
         .gemini-marker-dot { position: absolute; right: 4px; width: 16px; height: 4px; background-color: var(--theme-color, #00FFFF); border-radius: 4px; cursor: pointer; transform: translateY(-50%); box-shadow: 0 0 8px rgba(0,255,255,0.6); opacity: 0.5; transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 5; }
-        .gemini-marker-dot:hover { height: 16px; border-radius: 50%; opacity: 1; transform: translateY(-50%) scale(1.2); z-index: 100 !important; }
+        
+        /* 🛠️ 滚轮微操：is-virtual-focus */
+        .gemini-marker-dot:hover, .gemini-marker-dot.is-virtual-focus { height: 16px; border-radius: 50%; opacity: 1; transform: translateY(-50%) scale(1.2); z-index: 100 !important; }
         .gemini-marker-dot.is-dimmed { opacity: 0.1 !important; transform: translateY(-50%) scale(0.6) !important; box-shadow: none !important; z-index: 1 !important; pointer-events: none; }
         .gemini-marker-dot.is-match { height: 16px; border-radius: 50%; background-color: #FF0055 !important; opacity: 1 !important; transform: translateY(-50%) scale(1.2); box-shadow: 0 0 16px rgba(255,0,85,1) !important; z-index: 10; }
         .gemini-marker-dot.is-bookmarked { height: 16px; border-radius: 50%; background-color: #FFD700 !important; opacity: 1 !important; box-shadow: 0 0 12px rgba(255, 215, 0, 0.9) !important; z-index: 50; }
         .gemini-marker-dot.is-bookmarked::after { content: '★'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -46%); color: #333; font-size: 11px; }
 
         .gemini-ai-zone { position: absolute; right: 10px; width: 4px; background: rgba(180, 100, 255, 0.15); border-radius: 2px; cursor: pointer; z-index: 2; transition: all 0.2s ease; }
-        .gemini-ai-zone:hover { background: rgba(180, 100, 255, 0.5); width: 8px; right: 8px; z-index: 99 !important; }
+        .gemini-ai-zone:hover, .gemini-ai-zone.is-virtual-focus { background: rgba(180, 100, 255, 0.5); width: 8px; right: 8px; z-index: 99 !important; }
         .gemini-marker-dot.is-reading { background-color: #fff !important; opacity: 1 !important; transform: translateY(-50%) scale(1.5) !important; box-shadow: 0 0 12px rgba(255, 255, 255, 0.9) !important; z-index: 80; }
         .gemini-ai-zone.is-reading { background: rgba(180, 100, 255, 0.7) !important; width: 6px; right: 9px; box-shadow: 0 0 12px rgba(180, 100, 255, 0.6); z-index: 80; }
 
-        .gemini-marker-label { position: absolute; right: 28px; top: 50%; transform: translateY(-50%) translateX(10px); background: rgba(30, 30, 30, 0.95); color: #fff; border: 1px solid var(--theme-color, #00FFFF); padding: 10px 14px; border-radius: 8px; font-size: 13px; font-family: sans-serif; width: max-content; max-width: 360px; line-height: 1.5; box-shadow: 0 4px 12px rgba(0, 255, 255, 0.2); pointer-events: none; opacity: 0; transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); max-height: 70vh; overflow-y: auto; }
-        .gemini-marker-label::-webkit-scrollbar { width: 4px; }
-        .gemini-marker-label::-webkit-scrollbar-thumb { background: rgba(0, 255, 255, 0.3); border-radius: 2px; }
-        .gemini-marker-dot:hover .gemini-marker-label, .gemini-marker-dot.is-match .gemini-marker-label, .gemini-marker-dot.is-bookmarked:hover .gemini-marker-label, .gemini-ai-zone:hover .gemini-marker-label { opacity: 1; transform: translateY(-50%) translateX(0); pointer-events: auto; }
+        /* 🛠️ 隐形桥梁与 0.3秒延迟消失修复 */
+        .gemini-marker-label { 
+            position: absolute; right: 28px; top: 50%; 
+            transform: translateY(-50%) translateX(10px); 
+            background: rgba(30, 30, 30, 0.95); color: #fff; 
+            border: 1px solid var(--theme-color, #00FFFF); 
+            padding: 10px 14px; border-radius: 8px; font-size: 13px; font-family: sans-serif; 
+            width: max-content; max-width: 360px; line-height: 1.5; 
+            box-shadow: 0 4px 12px rgba(0, 255, 255, 0.2); 
+            opacity: 0; visibility: hidden; 
+            transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), visibility 0s 0.3s; 
+            max-height: 70vh; overflow-y: auto; overflow-x: hidden;
+        }
+
+        .gemini-marker-label::after {
+            content: ''; position: absolute; right: -30px; top: -10%; width: 30px; height: 120%; background: transparent;
+        }
+
+        .gemini-marker-dot:hover .gemini-marker-label, 
+        .gemini-marker-dot.is-match .gemini-marker-label, 
+        .gemini-marker-dot.is-bookmarked:hover .gemini-marker-label, 
+        .gemini-ai-zone:hover .gemini-marker-label,
+        .gemini-marker-label:hover,
+        .gemini-marker-dot.is-virtual-focus .gemini-marker-label,
+        .gemini-ai-zone.is-virtual-focus .gemini-marker-label { 
+            opacity: 1; visibility: visible; transform: translateY(-50%) translateX(0); 
+            pointer-events: auto; 
+            transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), visibility 0s 0s; 
+            z-index: 105;
+        }
+
         .gemini-marker-dot.is-match .gemini-marker-label { border-color: #FF0055; box-shadow: 0 4px 12px rgba(255,0,85,0.4); }
         .gemini-marker-dot.is-bookmarked .gemini-marker-label { border-color: #FFD700; }
         .gemini-marker-dot.is-bookmarked .gemini-marker-label > div { color: #FFD700 !important; }
@@ -169,18 +222,14 @@
         .gemini-toc-item.is-code { color: #a3d8d8; font-family: 'Consolas', monospace; font-size: 11px; background: rgba(0, 255, 255, 0.05); border-left: 2px solid rgba(0, 255, 255, 0.3); }
         .gemini-toc-item.is-code:hover { color: #fff; background: rgba(0, 255, 255, 0.2); border-left: 2px solid var(--theme-color, #00FFFF); text-shadow: 0 0 8px rgba(0, 255, 255, 0.6); }
 
-        /* 应用动态坐标 */
         #gemini-radar-toolbar { position: fixed; top: 20px; right: ${toolbarRightPosition}; display: flex; align-items: center; gap: 12px; pointer-events: auto; z-index: 10001; }
-        
         #gemini-radar-fab { width: 34px; height: 34px; border-radius: 50%; background: rgba(20, 20, 25, 0.9); border: 1px solid rgba(0, 255, 255, 0.4); font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 0 15px rgba(0, 255, 255, 0.2); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); backdrop-filter: blur(8px); user-select: none; flex-shrink: 0; }
         #gemini-radar-fab:hover, #gemini-radar-fab.active { transform: scale(1.1); background: rgba(0, 255, 255, 0.15); box-shadow: 0 0 20px rgba(0, 255, 255, 0.6); border-color: var(--theme-color, #00FFFF); }
 
         .toolbar-btn { height: 34px; padding: 0 16px; background: rgba(30, 30, 30, 0.8); border: 1px dashed; border-radius: 17px; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0.8; transition: all 0.2s; backdrop-filter: blur(4px); user-select: none; white-space: nowrap; flex-shrink: 0; font-weight: bold; }
         .toolbar-btn:hover { opacity: 1; border-style: solid; }
-        
         .hub-style { color: #e2caff; border-color: rgba(180, 100, 255, 0.5); }
         .hub-style:hover { box-shadow: 0 0 8px rgba(180, 100, 255, 0.4); border-color: #B464FF; }
-        
         .scan-style { color: var(--theme-color, #00FFFF); border-color: rgba(0, 255, 255, 0.5); }
         .scan-style:hover { box-shadow: 0 0 8px rgba(0,255,255,0.4); border-color: var(--theme-color, #00FFFF); }
         .scan-style.is-loading { animation: pulse-cyan 1.5s infinite; color: #FF0055; border-color: #FF0055; background: rgba(255,0,85,0.1); border-style: solid; }
@@ -191,9 +240,7 @@
         #gemini-radar-panel { position: fixed; top: 64px; right: ${toolbarRightPosition}; width: 360px; background: rgba(20, 20, 25, 0.95); border: 1px solid rgba(180, 100, 255, 0.4); border-radius: 12px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); pointer-events: none; opacity: 0; transform: translateY(-10px); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); backdrop-filter: blur(12px); font-family: sans-serif; z-index: 100000; }
         #gemini-radar-panel.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
         .panel-title { color: #fff; font-size: 16px; font-weight: bold; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; text-align: center; letter-spacing: 1px; }
-        .panel-scroll-area { max-height: 55vh; overflow-y: auto; padding-right: 6px; }
-        .panel-scroll-area::-webkit-scrollbar { width: 4px; }
-        .panel-scroll-area::-webkit-scrollbar-thumb { background: rgba(0, 255, 255, 0.3); border-radius: 2px; }
+        .panel-scroll-area { max-height: 55vh; overflow-y: auto; padding-right: 6px; overflow-x: hidden; }
         .panel-section { margin-bottom: 16px; }
         .panel-subtitle { font-size: 13px; color: #b464ff; font-weight: bold; margin-bottom: 6px; }
         .panel-desc { font-size: 12px; color: #ccc; line-height: 1.6; }
@@ -217,9 +264,7 @@
         .hub-search-box { padding: 16px 20px; background: rgba(0,0,0,0.2); }
         .hub-search-box input { width: 100%; padding: 12px 16px; background: rgba(30, 30, 35, 0.8); border: 1px solid rgba(180, 100, 255, 0.5); color: #fff; border-radius: 8px; font-size: 14px; outline: none; box-sizing: border-box; }
         .hub-search-box input:focus { border-color: #B464FF; box-shadow: 0 0 12px rgba(180, 100, 255, 0.3); }
-        .hub-list { flex: 1; overflow-y: auto; padding: 10px 20px; }
-        .hub-list::-webkit-scrollbar { width: 6px; }
-        .hub-list::-webkit-scrollbar-thumb { background: rgba(180, 100, 255, 0.3); border-radius: 3px; }
+        .hub-list { flex: 1; overflow-y: auto; padding: 10px 20px; overflow-x: hidden; }
         
         .hub-item { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 16px; margin-bottom: 12px; transition: all 0.2s; }
         .hub-item:hover { background: rgba(255,255,255,0.06); border-color: rgba(180, 100, 255, 0.4); transform: translateY(-2px); }
@@ -253,8 +298,9 @@
     const hubOverlay = document.createElement('div'); hubOverlay.id = 'gemini-radar-hub-overlay'; shadow.appendChild(hubOverlay);
     const hubModal = document.createElement('div'); hubModal.id = 'gemini-radar-hub'; shadow.appendChild(hubModal);
 
-    let isHovering = false; let currentSearchTerm = ''; let isScanning = false; let updateRAF = null; 
-
+    // ==========================================
+    // 5. 交互逻辑与 UI 绑定
+    // ==========================================
     function showToast(message, duration = 3500) {
         toastBox.textContent = message; toastBox.classList.add('show');
         setTimeout(() => toastBox.classList.remove('show'), duration);
@@ -265,7 +311,6 @@
         if (!isScanning) scanBtn.textContent = t('scanBtn');
         hubBtn.textContent = t('hubBtn');
         fabBtn.title = t('fabTitle');
-
         helpPanel.innerHTML = t('helpPanel');
         
         hubModal.innerHTML = `
@@ -281,7 +326,6 @@
             if(hubModal.classList.contains('show')) renderHubList(); 
         });
     }
-
     renderStaticUI(); 
 
     fabBtn.addEventListener('click', (e) => {
@@ -312,11 +356,7 @@
 
     hubModal.addEventListener('click', (e) => { 
         e.stopPropagation(); 
-        
-        if (e.target.closest('.hub-close')) { 
-            e.preventDefault(); toggleHub(); return; 
-        } 
-        
+        if (e.target.closest('.hub-close')) { e.preventDefault(); toggleHub(); return; } 
         const targetBtn = e.target.closest('.hub-btn');
         if (!targetBtn) return;
         
@@ -421,12 +461,10 @@
         const jumpInterval = setInterval(() => {
             if (findAndScrollToText(targetText)) {
                 clearInterval(jumpInterval); showToast(t('toastLock'));
-                
                 if (window.location.hash.startsWith('#radar-jump=')) {
                     const cleanUrl = window.location.pathname + window.location.search;
                     history.replaceState(history.state, '', cleanUrl);
                 }
-                
                 if (isScanning) { isScanning = false; const sBtn = shadow.getElementById('gemini-deep-scan'); if (sBtn) { sBtn.textContent = t('scanBtn'); sBtn.classList.remove('is-loading'); } }
                 setTimeout(() => autoCacheAiResponse(targetText), 500);
             } else {
@@ -453,14 +491,6 @@
         }
     });
 
-    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
-        chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-            if (request.action === 'open-search') { const searchInputObj = shadow.getElementById('gemini-marker-search'); if (searchInputObj) searchInputObj.focus(); } 
-            else if (request.action === 'open-hub') { toggleHub(); } 
-            else if (request.action === 'export-stars') { toggleHub(); showToast("🚀 提取指令生效，请在知识库中点击导出"); }
-        });
-    }
-
     function fuzzyMatch(query, text) {
         if (!query) return true; if (text.includes(query)) return true;
         const words = query.split(/\s+/).filter(Boolean);
@@ -473,7 +503,7 @@
     }
 
     searchInput.addEventListener('input', (e) => {
-        currentSearchTerm = e.target.value.toLowerCase().trim();
+        let currentSearchTerm = e.target.value.toLowerCase().trim();
         const dots = shadow.querySelectorAll('.gemini-marker-dot');
         dots.forEach(dot => {
             if (!currentSearchTerm) { dot.classList.remove('is-match', 'is-dimmed'); } 
@@ -484,8 +514,51 @@
         });
     });
 
-    track.addEventListener('mouseover', (e) => { if (e.target.closest('.gemini-marker-dot') || e.target.closest('.gemini-ai-zone')) isHovering = true; });
-    track.addEventListener('mouseout', (e) => { if (e.target.closest('.gemini-marker-dot') || e.target.closest('.gemini-ai-zone')) isHovering = false; });
+    // ==========================================
+    // 6. 高级 UX 引擎：滚轮微操 (Jog Dial) 与 幽灵模式
+    // ==========================================
+    function wakeUpRadar() {
+        track.classList.remove('is-idle');
+        clearTimeout(idleTimer);
+        if (!isHovering) idleTimer = setTimeout(() => track.classList.add('is-idle'), GHOST_DELAY);
+    }
+
+    track.addEventListener('mousemove', () => {
+        if (currentWheelIndex !== -1) {
+            const nodes = track.querySelectorAll('.gemini-marker-dot, .gemini-ai-zone');
+            nodes.forEach(n => n.classList.remove('is-virtual-focus'));
+            currentWheelIndex = -1;
+        }
+    });
+
+    track.addEventListener('wheel', (e) => {
+        e.preventDefault(); wakeUpRadar();
+        const nodes = Array.from(track.querySelectorAll('.gemini-marker-dot, .gemini-ai-zone'));
+        if (nodes.length === 0) return;
+        
+        if (currentWheelIndex === -1) {
+            let closestDist = Infinity;
+            nodes.forEach((node, index) => {
+                const rect = node.getBoundingClientRect();
+                const dist = Math.abs(rect.top + (rect.height / 2) - e.clientY);
+                if (dist < closestDist) { closestDist = dist; currentWheelIndex = index; }
+            });
+        } else {
+            if (e.deltaY > 0) currentWheelIndex = Math.min(nodes.length - 1, currentWheelIndex + 1);
+            else currentWheelIndex = Math.max(0, currentWheelIndex - 1);
+        }
+
+        nodes.forEach(n => n.classList.remove('is-virtual-focus'));
+        if (nodes[currentWheelIndex]) nodes[currentWheelIndex].classList.add('is-virtual-focus');
+    }, { passive: false });
+
+    track.addEventListener('mouseenter', () => { isHovering = true; wakeUpRadar(); });
+    track.addEventListener('mouseleave', () => { 
+        isHovering = false; currentWheelIndex = -1; 
+        track.querySelectorAll('.is-virtual-focus').forEach(n => n.classList.remove('is-virtual-focus'));
+        wakeUpRadar(); 
+    });
+
     track.addEventListener('click', (e) => {
         const tocItem = e.target.closest('.gemini-toc-item');
         if (tocItem) { e.stopPropagation(); const targetId = tocItem.getAttribute('data-target-id'); const targetNode = document.querySelector(`[data-radar-id="${targetId}"]`); if (targetNode) targetNode.scrollIntoView({ behavior: 'smooth', block: tocItem.classList.contains('is-code') ? 'center' : 'start' }); return; }
@@ -507,6 +580,9 @@
         }
     });
 
+    // ==========================================
+    // 7. 核心渲染与性能引擎 (脏检查 + 极简监视器)
+    // ==========================================
     function getScrollContainer(element) {
         if(!element) return document.documentElement; let parent = element.parentElement;
         while (parent && parent !== document.body && parent !== document.documentElement) {
@@ -531,14 +607,41 @@
             if (scrollContainer.scrollHeight > lastHeight) { lastHeight = scrollContainer.scrollHeight; retries = 0; } 
             else { retries++; }
         }
-        isScanning = false; scanBtn.textContent = t('scanBtn'); scanBtn.classList.remove('is-loading'); updateMarkers(); showToast(t('scanBtnDone'));
+        isScanning = false; scanBtn.textContent = t('scanBtn'); scanBtn.classList.remove('is-loading'); window.forceRadarUpdate = true; updateMarkers(); showToast(t('scanBtnDone'));
     });
+
+    const viewportObserver = new IntersectionObserver((entries) => {
+        let changed = false;
+        entries.forEach(entry => { 
+            if (entry.isIntersecting) { entry.target.classList.add('radar-is-reading'); changed = true; } 
+            else { if (entry.target.classList.contains('radar-is-reading')) { entry.target.classList.remove('radar-is-reading'); changed = true; } } 
+        });
+        if (changed) { window.forceRadarUpdate = true; updateMarkers(); }
+    }, { root: null, rootMargin: '-30% 0px -40% 0px', threshold: 0 });
 
     function updateMarkers() {
         if (isHovering || window.isRadarStreaming) return; 
         const allMessagesList = document.querySelectorAll(config.allMessagesSelector);
         if (allMessagesList.length === 0) return;
-        const scrollContainer = getScrollContainer(allMessagesList[0]); const scrollHeight = scrollContainer.scrollHeight;
+        const scrollContainer = getScrollContainer(allMessagesList[0]); 
+        const scrollHeight = scrollContainer.scrollHeight;
+
+        // ⚡ 核心脏检查拦截网
+        let isDirty = (
+            allMessagesList.length !== lastMsgCount || 
+            Math.abs(scrollHeight - lastScrollHeight) > 50 || 
+            window.innerWidth !== lastWindowWidth ||
+            window.forceRadarUpdate
+        );
+
+        if (!isDirty) return; 
+
+        // 更新缓存
+        lastMsgCount = allMessagesList.length;
+        lastScrollHeight = scrollHeight;
+        lastWindowWidth = window.innerWidth;
+        window.forceRadarUpdate = false;
+
         let containerRectTop = 0; let scrollTop = 0;
         if (scrollContainer === document.documentElement || scrollContainer === document.body) { scrollTop = window.scrollY; } else { containerRectTop = scrollContainer.getBoundingClientRect().top; scrollTop = scrollContainer.scrollTop; }
 
@@ -552,7 +655,7 @@
             if (msg.matches(config.userQuerySelector)) {
                 let text = config.extractText(msg); if (text.length > 100) text = text.substring(0, 100) + '...';
                 const isBookmarkedFlag = isBookmarked(text);
-                renderData.push({ type: 'user', msg, percentage, text: text || "（空消息）", isBookmarked: isBookmarkedFlag, isReading, signature: text + isBookmarkedFlag + isReading });
+                renderData.push({ type: 'user', msg, percentage, text: text || "（空消息）", isBookmarked: isBookmarkedFlag, isReading });
             } 
             else if (msg.matches(config.aiResponseSelector)) {
                 let heightPct = Math.max(0.5, (msg.offsetHeight / scrollHeight) * 100);
@@ -581,7 +684,7 @@
                         tocData.push({ type: 'heading', text: text, id: el.getAttribute('data-radar-id'), level: el.tagName.match(/H\d/) ? parseInt(el.tagName[1]) : 2 });
                     }
                 });
-                renderData.push({ type: 'ai', msg, percentage, heightPct, toc: tocData, isReading, signature: tocData.map(t => t.text).join('|') + isReading });
+                renderData.push({ type: 'ai', msg, percentage, heightPct, toc: tocData, isReading });
             }
         });
 
@@ -611,22 +714,35 @@
         });
     }
 
-    const clearTrackInstant = () => { track.innerHTML = ''; clearTimeout(window.markerUpdateTimeout); window.markerUpdateTimeout = setTimeout(updateMarkers, 500); };
-    const originalPushState = history.pushState; history.pushState = function() { originalPushState.apply(this, arguments); clearTrackInstant(); };
-    const originalReplaceState = history.replaceState; history.replaceState = function() { originalReplaceState.apply(this, arguments); clearTrackInstant(); };
-    window.addEventListener('popstate', clearTrackInstant);
-    window.addEventListener('scroll', () => { if (!window.isRadarStreaming) { clearTimeout(window.markerUpdateTimeout); window.markerUpdateTimeout = setTimeout(updateMarkers, 100); } }, { passive: true });
-    setTimeout(updateMarkers, 2000); 
-
-    window.isRadarStreaming = false; let streamDebounceTimer = null;
+    // ⚡ 极简轻量级监视器
+    window.isRadarStreaming = false;
     const observer = new MutationObserver((mutations) => {
-        let isRealChange = false;
-        for (let m of mutations) { if (m.target === hostEl || hostEl.contains(m.target)) continue; isRealChange = true; break; }
-        if (isRealChange) { 
-            track.classList.add('is-syncing'); clearTimeout(window.markerUpdateTimeout); 
-            window.markerUpdateTimeout = setTimeout(() => { updateMarkers(); track.classList.remove('is-syncing'); }, 600); 
+        let shouldUpdate = false;
+        for (let m of mutations) {
+            if (m.target === hostEl || hostEl.contains(m.target)) continue;
+            // 只在有真实 DOM 节点新增时才触发重算，无视单字符跳动
+            if (m.addedNodes.length > 0) { shouldUpdate = true; break; }
+        }
+        if (shouldUpdate) { 
+            track.classList.add('is-syncing'); 
+            window.isRadarStreaming = true; 
+            clearTimeout(window.markerUpdateTimeout); 
+            window.markerUpdateTimeout = setTimeout(() => { 
+                window.isRadarStreaming = false;
+                window.forceRadarUpdate = true; 
+                updateMarkers(); 
+                track.classList.remove('is-syncing'); 
+            }, 2000); 
         }
     });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    window.addEventListener('resize', () => { clearTimeout(window.markerUpdateTimeout); window.markerUpdateTimeout = setTimeout(updateMarkers, 300); });
+    // 删除了 characterData: true 监听，大幅降低 CPU 开销
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    // 全局事件重绘触发点
+    window.addEventListener('resize', () => { window.forceRadarUpdate = true; clearTimeout(window.markerUpdateTimeout); window.markerUpdateTimeout = setTimeout(updateMarkers, 300); });
+    window.addEventListener('scroll', wakeUpRadar, { passive: true });
+
+    // 初始化调用
+    wakeUpRadar();
+    setInterval(() => { window.forceRadarUpdate = true; updateMarkers(); }, 3000); // 兜底定时刷新
 })();

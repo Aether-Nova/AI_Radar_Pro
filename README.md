@@ -1,77 +1,47 @@
-# 🛰️ AI Radar Pro 
+# 🌌 AI Radar Pro
 
-![Version](https://img.shields.io/badge/Version-1.0.0-cyan.svg)
-![Platform](https://img.shields.io/badge/Platform-Chrome_Extension-blue.svg)
-![Support](https://img.shields.io/badge/Support-ChatGPT_%7C_Gemini-purple.svg)
-
-[English](#english) | [简体中文](#简体中文)
-
----
-
-<h2 id="english">English</h2>
-
-**AI Radar Pro** is a powerful, native Chrome extension designed for heavy AI users and Personal Knowledge Management (PKM) enthusiasts. It provides a "Holographic God's-eye View" for lengthy AI conversations and allows you to seamlessly extract fragmented inspiration into structured knowledge, syncing directly with **Obsidian**.
-
-### ✨ Core Features
-
-1. **👁️ Holo-Map Navigation**
-   Tired of scrolling through endless AI responses? AI Radar automatically generates a "vertical miniature track" of the current conversation on the right side of your screen. 
-   * **Cyan Dots**: Your prompts.
-   * **Purple Zones**: The AI's responses.
-   * Hover over dots to preview headings and code blocks. Click a dot to teleport instantly to the original text!
-
-2. **⭐ Zero-Friction Extraction**
-   * **Right-click** any dot on the radar track to light it up as a <strong style="color:#FFD700">★ Golden Star</strong>.
-   * The extension automatically captures your prompt and the AI's full response in the background, saving it permanently to your local database.
-
-3. **🌌 Global Knowledge Hub**
-   * Press `Ctrl + Shift + K` (Mac: `Cmd + Shift + K`) to summon the Global Hub.
-   * All your starred items across ChatGPT and Gemini are gathered here. Copy or download them as beautifully formatted Markdown files with one click.
-
-4. **💎 Obsidian Direct Sync**
-   * Click `[💎 Obsidian]` in the Hub to instantly wake up your local Obsidian client and create a new note. 
-   * Press `Ctrl + V` to perfectly paste the extracted text and code blocks.
-
-### 🛠️ Installation
-
-1. Download or `git clone` this repository.
-2. Open Chrome and navigate to `chrome://extensions/`.
-3. Enable **Developer mode** in the top right corner.
-4. Click **Load unpacked** and select the `AI_Radar_Pro` folder.
-5. Refresh your ChatGPT or Gemini page to see the 🛰️ icon!
+<div align="center">
+  <p><strong>A holographic minimap & knowledge extractor for ChatGPT and Gemini.</strong></p>
+  <p>Say goodbye to endless scrolling. Extract insights instantly. Sync with Obsidian.</p>
+</div>
 
 ---
 
-<h2 id="简体中文">简体中文</h2>
+## 🚀 Key Features (English)
 
-**AI Radar Pro** 是一款专为重度 AI 用户和知识管理（PKM）爱好者打造的 Chrome 原生扩展程序。它不仅能在超长的 AI 对话中为你提供“全息上帝视角”，还能让你通过极其优雅的方式，将碎片化的灵感瞬间萃取为结构化知识，并无缝直连 **Obsidian**。
+* **👁️ Holographic Minimap**: Adds a non-intrusive vertical track on the right. Cyan dots are your prompts, purple zones are AI responses. Click to instantly jump!
+* **🎮 Jog Dial Navigation (New!)**: Hover over the radar track and scroll your mouse wheel. It intercepts webpage scrolling and lets you iterate through text anchors precisely.
+* **👻 Ghost Mode (New!)**: The radar track intelligently fades to 10% opacity after 2.5s of inactivity, reducing visual clutter while keeping your "Starred" items faintly visible.
+* **⭐ 1-Click Extraction**: Right-click any dot to "Star" it. The extension silently captures your prompt and the AI's full Markdown response to a local database.
+* **🌌 Global Hub & Obsidian Sync**: Press `Ctrl+Shift+K` (or click the Hub button) to view all cross-platform saved snippets. 1-click to download as `.md` or instantly pipe the output to your local **Obsidian** vault.
+* **⚡ Zero DOM Thrashing**: Built with hardcore performance tuning. Features intelligent dirty-checking and throttled observers to ensure 0% CPU usage while idle. 100% Local, No Tracking.
 
-### ✨ 核心特性
+### 📥 Installation
+1. Download the source code ZIP and extract it.
+2. Open Chrome and go to `chrome://extensions/`.
+3. Enable **Developer mode** in the top right.
+4. Click **Load unpacked** and select the extracted folder.
+5. Refresh your ChatGPT/Gemini tabs and enjoy!
 
-1. **👁️ 全息雷达导航**
-   受够了在长篇幅的 AI 回答中疯狂滚动鼠标？在页面右侧，AI Radar 会自动生成当前对话的“垂直微缩轨迹”。
-   * **青色光点**：你的每一次提问。
-   * **紫色光柱**：AI 的长篇回复。
-   * 鼠标悬停即可透视标题大纲与代码块，点击光点瞬间空降定位！
+---
 
-2. **⭐ 零感知识萃取**
-   看到绝妙的代码或完美的解释，不用再辛苦框选复制！
-   * **右键点击** 雷达轨道上的光点，即可将其点亮为 <strong style="color:#FFD700">★ 金星</strong>。
-   * 点亮的瞬间，插件会在后台自动抓取“你的提问 + AI 的完整回答”，永久存入本地数据库。
+## 🚀 核心特性 (中文)
 
-3. **🌌 跨域星海枢纽**
-   * 按下 `Ctrl + Shift + K` (Mac: `Cmd + Shift + K`) 唤出全局知识库。
-   * 你在所有平台收藏的星标都在这里汇总，支持一键复制或下载为排版精美的 Markdown 文件。
+* **👁️ 全息雷达导航**：在页面右侧生成垂直轨迹。青色光点代表提问，紫色区域代表 AI 回答。悬停透视，左键精准空降，告别滚轮焦虑！
+* **🎮 滚轮微操引擎 (新!)**：悬停于雷达轨道时滚动鼠标中键，网页将停止滚动，光点和面板会随滚轮逐个精准切换，解决密集重叠区域的“胖手指”点击痛点。
+* **👻 智能幽灵模式 (新!)**：闲置 2.5 秒后，雷达会自动褪去光芒（降低透明度），进入极简无扰模式，但你收藏的“金星”依然会保持微光指引。
+* **⭐ 一键零感萃取**：右键点击光点即可点亮“金星”。插件会在后台自动抓取“你的问题 + AI 完整排版回答”存入本地。
+* **🌌 跨域知识库与 Obsidian 直连**：按快捷键 `Ctrl+Shift+K` 唤出全局中枢。支持跨 ChatGPT/Gemini 检索星标，一键下载 Markdown，或点击 `[💎 Obsidian]` 瞬间唤醒本地库进行双向链接沉淀。
+* **⚡ 极致性能调优**：重构了底层监视器，引入脏检查（Dirty Checking）机制，彻底解决卡顿发热问题，闲置时 CPU 占用 0%。数据 100% 存在本地，纯净无追踪。
 
-4. **💎 Obsidian 直连**
-   * 在知识库点击 `[💎 Obsidian]`，瞬间唤醒你电脑中的 Obsidian 客户端并创建新笔记。
-   * 按下 `Ctrl + V`，图文代码完美入库。
+### 📥 安装指南
+1. 下载源码压缩包并解压到一个固定文件夹。
+2. 打开 Chrome 浏览器，地址栏输入 `chrome://extensions/` 进入扩展管理。
+3. 开启右上角的 **[开发者模式]**。
+4. 点击左上角 **[加载已解压的扩展程序]**，选择刚才解压的文件夹。
+5. 刷新你的 ChatGPT 或 Gemini 页面即可生效！
 
-### 🛠️ 安装指南
-
-1. 下载或 `git clone` 本仓库代码到你的电脑。
-2. 打开 Chrome 浏览器，在地址栏输入 `chrome://extensions/`。
-3. 打开右上角的 **开发者模式**。
-4. 点击左上角的 **加载已解压的扩展程序**。
-5. 选择本项目的 `AI_Radar_Pro` 文件夹。
-6. 刷新你的 ChatGPT 或 Gemini 页面，即可看到 🛰️ 图标！
+---
+<div align="center">
+  <p>Built with ❤️ by AetherNova. If this saves your scroll wheel, please consider giving it a ⭐!</p>
+</div>
